@@ -389,7 +389,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 <div class="metric"><small>Avg carry</small><strong id="rangeAvgCarry">—</strong><span class="muted">metres</span></div>
 <div class="metric"><small>Longest carry</small><strong id="rangeLongest">—</strong><span class="muted">metres</span></div>
 </div></div>
-<div class="card"><h2>Shot-by-shot log</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Time</th><th>Club</th><th>Ball mph</th><th>Club mph</th><th>Launch</th><th>Carry m</th><th>Total m</th><th>Side</th><th>Peak m</th><th>Spin rpm</th></tr></thead><tbody id="rangeRows"><tr><td colspan="11" class="muted">No shots logged in this session.</td></tr></tbody></table></div></div>
+<div class="card"><h2>Shot-by-shot log</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Time</th><th>Club</th><th>Ball mph</th><th>Club mph</th><th>Launch</th><th>Carry m</th><th>Total m</th><th>Side</th><th>Peak m</th><th>Spin rpm</th><th>Notes / status</th></tr></thead><tbody id="rangeRows"><tr><td colspan="12" class="muted">No shots logged in this session.</td></tr></tbody></table></div></div>
 </section>
 
 <section id="camera" class="hidden">
@@ -711,7 +711,7 @@ function rangeRender(){
  const a=activeRange?.shots||[];$('rangeShotCount').textContent=a.length+' shots';$('rangeAvgBall').textContent=rangeAverage('ball');$('rangeAvgCarry').textContent=rangeAverage('carry');const carries=a.map(s=>Number(s.carry)).filter(v=>v>0);$('rangeLongest').textContent=carries.length?Math.max(...carries).toFixed(1):'—';
  $('rangeSessionState').textContent=activeRange?(activeRange.finished?'Session finished':'Session active'):'Session ready';$('rangeLog').disabled=!activeRange||activeRange.finished;$('rangeFinish').disabled=!activeRange||activeRange.finished;
  const body=$('rangeRows');body.innerHTML='';if(!a.length){body.innerHTML='<tr><td colspan="11" class="muted">No shots logged in this session.</td></tr>';}
- a.forEach((s,i)=>{const tr=document.createElement('tr');[i+1,new Date(s.time).toLocaleTimeString(),s.club,s.ball||'—',s.clubSpeed||'—',s.launch||'—',s.carry||'—',s.total||'—',s.sideLabel,s.peak||'—',s.spin||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
+ a.forEach((s,i)=>{const tr=document.createElement('tr');[i+1,new Date(s.time).toLocaleTimeString(),s.club,s.ball||'—',s.clubSpeed||'—',s.launch||'—',s.carry||'—',s.total||'—',s.sideLabel,s.peak||'—',s.spin||'—',s.notes||s.detection||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
  if(a.length)rangeDrawFlight(a[a.length-1]);
 }
 function rangeDrawFlight(s){
@@ -730,7 +730,15 @@ $('rangeLog').onclick=()=>{
  const side=Number($('rangeSide').value),labels={'-3':'Left 30 m','-2':'Left 20 m','-1':'Left 10 m','0':'Straight','1':'Right 10 m','2':'Right 20 m','3':'Right 30 m'};
  const s={time:new Date().toISOString(),club:$('rangeClub').value,ball:rangeNum('rangeBall'),clubSpeed:rangeNum('rangeClubSpeed'),launch:rangeNum('rangeLaunch'),carry:rangeNum('rangeCarry'),total:rangeNum('rangeTotal'),side,sideLabel:labels[String(side)],peak:rangeNum('rangePeak'),spin:rangeNum('rangeSpin'),notes:$('rangeNotes').value.trim(),target:rangeTarget};
  if(![s.ball,s.clubSpeed,s.launch,s.carry,s.total,s.peak,s.spin].some(v=>v!=='')){ $('rangeStatus').textContent='Enter at least one measurement before logging this shot.';return;}
- activeRange.shots.push(s);if(!rangeSave()){activeRange.shots.pop();return;}
+ const pending=activeRange.shots[activeRange.shots.length-1];
+ if(pending&&pending.detection==='camera-motion-beta'&&!pending.ball&&!pending.carry){
+  Object.assign(pending,{club:s.club,ball:s.ball,clubSpeed:s.clubSpeed,launch:s.launch,carry:s.carry,total:s.total,side:s.side,sideLabel:s.sideLabel,peak:s.peak,spin:s.spin,notes:s.notes||'Camera event verified; measurements added',detection:'camera-motion-verified'});
+  if(!rangeSave()){Object.assign(pending,{club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',notes:'Camera motion event detected · verify shot and add measurements',detection:'camera-motion-beta'});return;}
+  $('rangeStatus').textContent='Measurements added to the latest camera-detected event.';
+ }else{
+  activeRange.shots.push(s);if(!rangeSave()){activeRange.shots.pop();return;}
+  $('rangeStatus').textContent='Shot '+activeRange.shots.length+' logged · '+s.club+' · '+(s.carry!==''?s.carry+' m carry':'carry not entered');
+ }
  rangeRender();$('rangeStatus').textContent='Shot '+activeRange.shots.length+' logged · '+s.club+' · '+(s.carry!==''?s.carry+' m carry':'carry not entered');
  [...rangeIds,'rangeNotes'].forEach(id=>$(id).value='');$('rangeSide').value='0';
 };
