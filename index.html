@@ -312,6 +312,21 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 .rangeGroundLabel{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:2;font-size:10px;letter-spacing:2px;color:#e9f3d9}
 .rangeTargets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.rangeTargets button{flex:1;min-width:50px;padding:8px 5px;font-size:12px}.rangeTargets button.active{background:var(--lime);color:#14200e;border-color:var(--lime)}
 @media(max-width:720px){.rangeLayout{grid-template-columns:1fr}.rangeSky{height:320px}.rangeLayout .form{grid-template-columns:1fr 1fr}}
+/* V25 external display presentation */
+.displayBoard{background:#0a100c;border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,28px);min-height:62vh}
+.displayTop,.displayFooter{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.displayBrand{font-size:clamp(22px,3vw,42px);font-weight:900;letter-spacing:1px}.displayBrand span{color:var(--lime)}
+.displayLive{border:1px solid var(--lime);border-radius:99px;padding:8px 13px;color:var(--lime);font-size:12px;letter-spacing:1px}
+.displayMetrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0}
+.displayMetric{background:#17221a;border:1px solid var(--line);border-radius:12px;padding:16px}
+.displayMetric small{display:block;color:var(--muted);font-size:clamp(10px,1.2vw,14px)}
+.displayMetric strong{display:block;font-size:clamp(26px,4vw,54px);margin:8px 0 2px}.displayMetric span{color:var(--muted)}
+.displayRangeTitle{display:flex;justify-content:space-between;align-items:center;gap:12px}.displayRangeTitle h2{font-size:clamp(16px,2vw,24px)}.displayRangeTitle span{color:var(--lime);font-weight:700}
+.displaySky{height:clamp(240px,40vh,460px)}
+.displayFooter{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:clamp(12px,1.5vw,18px)}
+.externalDisplayMode{background:#070b08}.externalDisplayMode header,.externalDisplayMode #practice,.externalDisplayMode #range,.externalDisplayMode #camera,.externalDisplayMode #calibration,.externalDisplayMode #openvideo,.externalDisplayMode #analysevideo,.externalDisplayMode #birdies,.externalDisplayMode #analyzegolf,.externalDisplayMode #insights,.externalDisplayMode #history,.externalDisplayMode #hardware{display:none!important}
+.externalDisplayMode main{max-width:none;width:100%;padding:0;margin:0}.externalDisplayMode #display{display:block!important}.externalDisplayMode #display>.card{display:none}.externalDisplayMode .displayBoard{border:0;border-radius:0;min-height:100vh;padding:3vw}
+@media(max-width:700px){.displayMetrics{grid-template-columns:repeat(2,1fr)}.displayBoard{min-height:0}.displaySky{height:34vh}}
 </style>
 <style>
 #analyzegolf .card{margin-bottom:14px}
@@ -321,7 +336,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </style>
 </head><body>
 <header><div class="brand">SHOT<span>LYTICS</span></div><div class="sub">PRACTICE · ANALYSE · IMPROVE</div>
-<nav><button class="active" data-tab="practice">Practice</button><button data-tab="range">Practice session</button><button data-tab="camera">Camera</button><button data-tab="calibration">Calibration</button><button data-tab="openvideo">Open video</button><button data-tab="analysevideo">Analyse video</button><button data-tab="birdies">18Birdies AI</button><button data-tab="analyzegolf">Analyze.Golf</button><button data-tab="insights">Club insights</button><button data-tab="history">Shot history</button><button data-tab="hardware">Hardware</button></nav></header>
+<nav><button class="active" data-tab="practice">Practice</button><button data-tab="range">Practice session</button><button data-tab="camera">Camera</button><button data-tab="display">External display</button><button data-tab="calibration">Calibration</button><button data-tab="openvideo">Open video</button><button data-tab="analysevideo">Analyse video</button><button data-tab="birdies">18Birdies AI</button><button data-tab="analyzegolf">Analyze.Golf</button><button data-tab="insights">Club insights</button><button data-tab="history">Shot history</button><button data-tab="hardware">Hardware</button></nav></header>
 <main>
 <section id="practice">
 <div class="card"><b>Practice session</b><div class="muted">V16 · camera tools, video review and shot history</div></div>
@@ -406,7 +421,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
     </div>
   </div>
   <div class="cameraSide">
-    <h2>iPad swing camera</h2>
+    <h2 id="cameraRoleHeading">Camera 1 · Older iPad</h2><label for="cameraRole">This iPad camera role</label><select id="cameraRole"><option value="camera1">Camera 1 · Older 9-inch iPad</option><option value="camera2">Camera 2 · iPad Pro</option></select>
     <p class="muted">Keep the iPad safely outside the ball path.</p>
     <button class="primary" id="startCamera">Start camera</button>
     <button id="stopCamera" disabled>Stop camera</button>
@@ -626,7 +641,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </section>
 <section id="history" class="hidden"><div class="card"><div class="sectionhead"><h2>Shot history</h2><button id="csv">Export CSV</button></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Club</th><th>Ball mph</th><th>Club mph</th><th>Carry m</th><th>Direction</th><th>Notes</th></tr></thead><tbody id="rows"></tbody></table></div></div></section>
 <section id="hardware" class="hidden"><div class="card"><h2>Future ESP32 integration</h2><span class="pill">Not connected · planned</span><p class="muted">Future local Wi-Fi connection for calibrated optical ball-speed sensors and other validated measurement modules. This version does not connect to an ESP32 or E6.</p><ul class="muted"><li>Ball speed: optical timing gates</li><li>Club speed: separate validated sensor or camera analysis</li><li>Launch angle and direction: additional calibrated sensing</li><li>Shot timestamps and club selection</li></ul><p class="muted">Keep exporting CSV backups. Browser-local data can be lost if website data is cleared or a different browser/device is used.</p></div></section>
-</main><footer class="muted" style="text-align:center;padding:10px 15px 25px">ShotLytics V22 · Live camera calibration · Correct golfer silhouette overlays · Analyze.Golf workspace · Local browser storage</footer>
+<section id="display" class="hidden"><div class="card"><div class="sectionhead"><div><h2>External display</h2><div class="muted">Dedicated full-screen range and live session scoreboard</div></div><span class="pill" id="displayStatus">Ready</span></div><p class="muted">Connect a compatible external monitor or TV to the iPad Pro, then open this tab and enter presentation mode. The display uses the active practice session on this iPad.</p><div class="actions"><button class="primary" id="displayFullscreen">Enter full-screen display</button><button id="displayExit">Exit presentation mode</button><button id="displayRefresh">Refresh scoreboard</button></div><div class="muted">Use a compatible video adapter or supported wireless display mirroring. Support depends on the iPad model and display.</div></div><div class="displayBoard"><div class="displayTop"><div><div class="displayBrand">SHOT<span>LYTICS</span> RANGE</div><div class="muted">LIVE PRACTICE SESSION</div></div><div class="displayLive">SESSION BOARD</div></div><div class="displayMetrics"><div class="displayMetric"><small>SHOTS</small><strong id="displayShots">0</strong></div><div class="displayMetric"><small>AVG BALL SPEED</small><strong id="displayBall">—</strong><span>mph</span></div><div class="displayMetric"><small>AVG CARRY</small><strong id="displayCarry">—</strong><span>m</span></div><div class="displayMetric"><small>LONGEST CARRY</small><strong id="displayLongest">—</strong><span>m</span></div></div><div class="displayRangeTitle"><h2>Virtual driving range</h2><span id="displayTarget">150 m target</span></div><div class="rangeSky displaySky"><div class="rangeDistance d250">250 m</div><div class="rangeDistance d200">200 m</div><div class="rangeDistance d150">150 m</div><div class="rangeDistance d100">100 m</div><div class="rangeFairway"></div><div class="rangeGreen"></div><div class="rangePin"></div><div class="rangeGroundLabel">TEE BOX</div></div><div class="displayFooter"><span id="displayClub">Waiting for first shot</span><span id="displaySessionState">SESSION READY</span></div></div><div class="card"><h2>Two-camera setup</h2><p class="muted">Camera 1: older 9-inch iPad, primary swing view. Camera 2: iPad Pro, second angle. Open ShotLytics on each iPad and select its camera role in the Camera tab. Each iPad currently records locally; automatic cross-device video and shot synchronisation is a later networking step.</p></div></section></main><footer class="muted" style="text-align:center;padding:10px 15px 25px">ShotLytics V22 · Live camera calibration · Correct golfer silhouette overlays · Analyze.Golf workspace · Local browser storage</footer>
 <script>
 const K='shotlytics-shots-v1';let shots=JSON.parse(localStorage.getItem(K)||'[]');const $=x=>document.getElementById(x);
 function avg(a,k){let v=a.map(s=>Number(s[k])).filter(n=>n>0&&Number.isFinite(n));return v.length?(v.reduce((x,y)=>x+y,0)/v.length).toFixed(1):'—'}
@@ -640,7 +655,7 @@ function render(){
 }
 $('save').onclick=()=>{let v=id=>$(id).value.trim();let s={time:new Date().toISOString(),club:v('club'),ball:v('ball'),clubSpeed:v('clubSpeed'),launch:v('launch'),carry:v('carry'),total:v('total'),direction:v('direction'),notes:v('notes')};if(![s.ball,s.clubSpeed,s.launch,s.carry,s.total,s.notes,s.direction].some(Boolean)){$('msg').textContent='Enter at least one reading or note.';return}shots.push(s);localStorage.setItem(K,JSON.stringify(shots));render();['ball','clubSpeed','launch','carry','total','direction','notes'].forEach(id=>$(id).value='');$('msg').textContent='Shot saved on this iPad.'};
 $('clear').onclick=()=>{if(confirm('Delete all locally saved shots?')){shots=[];localStorage.setItem(K,'[]');render()}};
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['practice','range','camera','calibration','openvideo','analysevideo','birdies','analyzegolf','insights','history','hardware'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));document.body.classList.toggle('cameraMode',b.dataset.tab==='camera')});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['practice','range','camera','display','calibration','openvideo','analysevideo','birdies','analyzegolf','insights','history','hardware'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));document.body.classList.toggle('cameraMode',b.dataset.tab==='camera')});
 $('csv').onclick=()=>{let c=['time','club','ball','clubSpeed','launch','carry','total','direction','notes'];let q=x=>'"'+String(x??'').replaceAll('"','""')+'"';let data=[c.join(','),...shots.map(s=>c.map(k=>q(s[k])).join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='shotlytics-shots.csv';a.click();URL.revokeObjectURL(a.href)};
 
 
@@ -713,6 +728,7 @@ function rangeRender(){
  const body=$('rangeRows');body.innerHTML='';if(!a.length){body.innerHTML='<tr><td colspan="11" class="muted">No shots logged in this session.</td></tr>';}
  a.forEach((s,i)=>{const tr=document.createElement('tr');[i+1,new Date(s.time).toLocaleTimeString(),s.club,s.ball||'—',s.clubSpeed||'—',s.launch||'—',s.carry||'—',s.total||'—',s.sideLabel,s.peak||'—',s.spin||'—',s.notes||s.detection||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
  if(a.length)rangeDrawFlight(a[a.length-1]);
+ updateExternalDisplay();
 }
 function rangeDrawFlight(s){
  const carry=Math.max(0,Number(s.carry)||0),side=Number(s.side)||0;const endX=Math.max(70,Math.min(530,300+side*48));const endY=330-Math.min(260,carry/300*260);const peakY=Math.max(20,endY-Math.min(180,carry/300*190)-Math.max(0,Number(s.peak)||0)*.08);
@@ -996,6 +1012,24 @@ try{
   if(saved&&Number.isFinite(saved.pixelsPerMm))$('savedCalibrationStatus').textContent='Existing calibration · '+saved.pixelsPerMm.toFixed(4)+' px/mm · '+saved.imageWidth+' × '+saved.imageHeight+' image · '+new Date(saved.savedAt).toLocaleString();
 }catch(e){$('savedCalibrationStatus').textContent='Saved calibration could not be read.';}
 calibrationUpdate();
+
+
+// V25: external display scoreboard and dual-iPad camera role labels.
+function updateExternalDisplay(){
+ const a=activeRange?.shots||[],carries=a.map(x=>Number(x.carry)).filter(x=>x>0);
+ $('displayShots').textContent=String(a.length);$('displayBall').textContent=rangeAverage('ball');$('displayCarry').textContent=rangeAverage('carry');
+ $('displayLongest').textContent=carries.length?Math.max(...carries).toFixed(1):'—';$('displayTarget').textContent=(activeRange?.target||rangeTarget)+' m target';
+ $('displaySessionState').textContent=activeRange?(activeRange.finished?'SESSION FINISHED':'SESSION ACTIVE'):'SESSION READY';
+ $('displayClub').textContent=a.length?'LATEST SHOT · '+(a[a.length-1].club||'Club')+' · '+(a[a.length-1].carry||'—')+' m carry':'Waiting for first shot';
+ $('displayStatus').textContent=activeRange?'Connected to this iPad session':'Waiting for session';
+}
+$('displayFullscreen').onclick=async()=>{try{if($('display').requestFullscreen)await $('display').requestFullscreen();else $('displayStatus').textContent='Full-screen mode is not supported in this browser.';document.body.classList.add('externalDisplayMode');updateExternalDisplay();}catch(e){$('displayStatus').textContent='Use the browser full-screen controls or iPad display settings.';}};
+$('displayExit').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});document.body.classList.remove('externalDisplayMode');};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('externalDisplayMode');});
+$('displayRefresh').onclick=updateExternalDisplay;
+$('cameraRole').onchange=()=>{const second=$('cameraRole').value==='camera2';$('cameraRoleHeading').textContent=second?'Camera 2 · iPad Pro':'Camera 1 · Older iPad';$('cameraStatus').textContent=second?'Camera 2 selected · position the iPad Pro for a second angle.':'Camera 1 selected · older 9-inch iPad primary swing view.';try{localStorage.setItem('shotlytics-camera-role-v1',$('cameraRole').value)}catch(e){}};
+try{const role=localStorage.getItem('shotlytics-camera-role-v1');if(role&&['camera1','camera2'].includes(role))$('cameraRole').value=role;$('cameraRoleHeading').textContent=$('cameraRole').value==='camera2'?'Camera 2 · iPad Pro':'Camera 1 · Older iPad';}catch(e){}
+updateExternalDisplay();
 
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});render();
 
