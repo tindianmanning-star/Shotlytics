@@ -458,8 +458,9 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 \n
 <section id="calibration" class="hidden">
   <div class="card">
-    <h2>Camera calibration · V21</h2>
-    <p class="muted">Calibrate image scale using two visible markers at a known distance. Keep the markers in the same plane and depth as the ball path you want to measure.</p>
+    <h2>Dual-camera calibration · V26</h2>
+    <p class="muted">Save a separate calibration profile for each camera. Select the camera role in the Camera tab first, then calibrate that device. Repeat on the other iPad.</p>
+    <div class="card" style="margin:10px 0"><b id="calibrationRoleLabel">Selected profile: Camera 1 · DTL</b><p class="muted">Camera 1 = older 9-inch iPad · Down the Line. Camera 2 = iPad Pro · Face On.</p><p class="muted">Profiles are stored locally on each iPad. They are not yet transferred between devices.</p></div>
     <div class="actions">
       <button id="calibrationOpenCamera" class="primary">Open camera tab</button>
       <button id="captureCalibrationFrame">Capture calibration frame</button>
@@ -477,11 +478,15 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
       <p class="muted">This is a 2D image scale for the calibrated plane, not a complete 3D ball-flight calibration.</p>
     </div>
     <div class="actions">
-      <button id="saveCalibration" class="primary" disabled>Save calibration on this iPad</button>
+      <button id="saveCalibration" class="primary" disabled>Save selected camera calibration</button>
       <button id="resetCalibrationPoints">Reset marker points</button>
       <button id="clearCalibration">Clear saved calibration</button>
     </div>
-    <p id="savedCalibrationStatus" class="muted">No saved camera calibration.</p>
+    <p id="savedCalibrationStatus" class="muted">No saved calibration for the selected camera.</p>
+  </div>
+  <div class="card">
+    <h2>Two-camera positioning checklist</h2>
+    <ul class="muted"><li>Camera 1 · older iPad: Down the Line, looking along the target line.</li><li>Camera 2 · iPad Pro: Face On, looking across the golfer.</li><li>Use a separate measured marker pair for each camera and keep both devices fixed.</li><li>Calibrate the same physical measurement plane you intend to analyse. A single 2D scale does not correct perspective or recover 3D position.</li></ul>
   </div>
   <div class="card">
     <h2>Calibration checklist</h2>
@@ -945,6 +950,15 @@ const calibrationContext=calibrationCanvas.getContext('2d');
 let calibrationPoints=[];
 let calibrationFrameReady=false;
 const calibrationKey='shotlytics-camera-calibration-v1';
+const calibrationProfileKey=role=>'shotlytics-camera-calibration-'+role+'-v1';
+function calibrationRole(){return $('cameraRole')?.value==='camera2'?'camera2':'camera1';}
+function calibrationRoleName(){return calibrationRole()==='camera2'?'Camera 2 · iPad Pro · Face On':'Camera 1 · Older 9-inch iPad · DTL';}
+function calibrationLoadSaved(){
+ const role=calibrationRole();let saved=null;
+ try{saved=JSON.parse(localStorage.getItem(calibrationProfileKey(role))||'null');if(!saved&&role==='camera1')saved=JSON.parse(localStorage.getItem(calibrationKey)||'null');}catch(e){}
+ $('calibrationRoleLabel').textContent='Selected profile: '+calibrationRoleName();
+ $('savedCalibrationStatus').textContent=saved&&Number.isFinite(saved.pixelsPerMm)?'Saved '+calibrationRoleName()+' · '+saved.pixelsPerMm.toFixed(4)+' px/mm · '+saved.imageWidth+' × '+saved.imageHeight+' image · '+new Date(saved.savedAt).toLocaleString():'No saved calibration for '+calibrationRoleName()+'.';
+}
 let calibrationBackground=null;
 function calibrationRedraw(){
   if(!calibrationFrameReady||!calibrationBackground)return;
@@ -1002,15 +1016,13 @@ $('saveCalibration').onclick=()=>{
   if(calibrationPoints.length!==2)return;
   const known=Number($('calibrationDistance').value),px=Number($('calibrationPixelDistance').value);
   if(!(known>0&&px>0))return;
-  const record={knownDistanceMm:known,pixelDistance:px,pixelsPerMm:px/known,imageWidth:calibrationCanvas.width,imageHeight:calibrationCanvas.height,points:calibrationPoints.map(p=>({x:p.x,y:p.y})),savedAt:new Date().toISOString(),method:'manual-two-point-image-scale'};
-  try{localStorage.setItem(calibrationKey,JSON.stringify(record));$('savedCalibrationStatus').textContent='Saved · '+record.pixelsPerMm.toFixed(4)+' px/mm · '+record.imageWidth+' × '+record.imageHeight+' image · '+new Date(record.savedAt).toLocaleString();}
+  const record={cameraRole:calibrationRole(),cameraName:calibrationRoleName(),knownDistanceMm:known,pixelDistance:px,pixelsPerMm:px/known,imageWidth:calibrationCanvas.width,imageHeight:calibrationCanvas.height,points:calibrationPoints.map(p=>({x:p.x,y:p.y})),savedAt:new Date().toISOString(),method:'manual-two-point-image-scale'};
+  try{localStorage.setItem(calibrationProfileKey(calibrationRole()),JSON.stringify(record));$('savedCalibrationStatus').textContent='Saved '+calibrationRoleName()+' · '+record.pixelsPerMm.toFixed(4)+' px/mm · '+record.imageWidth+' × '+record.imageHeight+' image · '+new Date(record.savedAt).toLocaleString();}
   catch(e){$('savedCalibrationStatus').textContent='Could not save calibration in this browser.';}
 };
-$('clearCalibration').onclick=()=>{localStorage.removeItem(calibrationKey);$('savedCalibrationStatus').textContent='Saved calibration cleared.';};
-try{
-  const saved=JSON.parse(localStorage.getItem(calibrationKey)||'null');
-  if(saved&&Number.isFinite(saved.pixelsPerMm))$('savedCalibrationStatus').textContent='Existing calibration · '+saved.pixelsPerMm.toFixed(4)+' px/mm · '+saved.imageWidth+' × '+saved.imageHeight+' image · '+new Date(saved.savedAt).toLocaleString();
-}catch(e){$('savedCalibrationStatus').textContent='Saved calibration could not be read.';}
+$('clearCalibration').onclick=()=>{localStorage.removeItem(calibrationProfileKey(calibrationRole()));if(calibrationRole()==='camera1')localStorage.removeItem(calibrationKey);calibrationLoadSaved();};
+$('cameraRole').addEventListener('change',()=>{calibrationLoadSaved();calibrationPoints=[];calibrationFrameReady=false;calibrationBackground=null;calibrationUpdate();});
+calibrationLoadSaved();
 calibrationUpdate();
 
 
