@@ -375,6 +375,12 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </div>
 <div class="actions"><button class="primary" id="rangeLog" disabled>Log shot</button><button id="rangeClearForm">Clear entry</button></div>
 <p class="muted">Measurements are entered from a launch monitor or practice notes. The camera-only site does not currently measure these values.</p>
+<div class="card" style="margin-top:12px">
+<div class="sectionhead"><h2>Camera shot-event detection · Beta</h2><span class="pill" id="autoDetectBadge">Off</span></div>
+<p class="muted">Uses low-resolution frame-difference analysis on the live camera to flag sudden movement near the hitting area. It is an event trigger, not confirmed golf-ball recognition or a speed measurement.</p>
+<div class="actions"><button id="autoDetectStart">Enable camera detection</button><button id="autoDetectStop" disabled>Stop detection</button><button id="autoDetectCamera">Open camera tab</button></div>
+<p class="muted" id="autoDetectStatus">Start the camera first, then enable detection. Keep the hitting area in view and avoid moving in front of the camera.</p>
+</div>
 </div>
 </div>
 <div class="card"><div class="sectionhead"><h2>Session performance</h2><b id="rangeShotCount">0 shots</b></div>
@@ -639,6 +645,60 @@ $('csv').onclick=()=>{let c=['time','club','ball','clubSpeed','launch','carry','
 
 
 
+
+// V24: experimental on-device camera motion event trigger for practice sessions.
+let autoDetectOn=false,autoDetectFrame=0,autoDetectLastFrame=0,autoDetectLastEvent=0,autoDetectCanvas=null,autoDetectCtx=null,autoDetectPrevious=null,autoDetectBusy=false;
+function autoDetectStop(){
+ autoDetectOn=false;if(autoDetectFrame)cancelAnimationFrame(autoDetectFrame);autoDetectFrame=0;autoDetectPrevious=null;
+ const stop=$('autoDetectStop'),start=$('autoDetectStart');if(stop)stop.disabled=true;if(start)start.disabled=false;
+ if($('autoDetectBadge'))$('autoDetectBadge').textContent='Off';
+}
+function autoDetectLoop(ts){
+ if(!autoDetectOn)return;
+ autoDetectFrame=requestAnimationFrame(autoDetectLoop);
+ if(ts-autoDetectLastFrame<100||autoDetectBusy)return;
+ autoDetectLastFrame=ts;
+ if(!cameraStream||liveVideo.readyState<2||!liveVideo.videoWidth)return;
+ autoDetectBusy=true;
+ try{
+  if(!autoDetectCanvas){autoDetectCanvas=document.createElement('canvas');autoDetectCanvas.width=96;autoDetectCanvas.height=54;autoDetectCtx=autoDetectCanvas.getContext('2d',{willReadFrequently:true});}
+  autoDetectCtx.drawImage(liveVideo,0,0,96,54);
+  const pixels=autoDetectCtx.getImageData(0,0,96,54).data;
+  if(autoDetectPrevious){
+   let changed=0,total=0;
+   for(let i=0;i<pixels.length;i+=4){
+    const diff=(Math.abs(pixels[i]-autoDetectPrevious[i])+Math.abs(pixels[i+1]-autoDetectPrevious[i+1])+Math.abs(pixels[i+2]-autoDetectPrevious[i+2]))/3;
+    total+=diff;if(diff>34)changed++;
+   }
+   const ratio=changed/(96*54),mean=total/(96*54);
+   const now=Date.now();
+   if(ratio>.19&&mean>11&&now-autoDetectLastEvent>2800){
+    autoDetectLastEvent=now;
+    $('autoDetectStatus').textContent='Possible swing / impact movement detected at '+new Date(now).toLocaleTimeString()+'. Check the session log; verify this event before treating it as a shot.';
+    $('autoDetectBadge').textContent='Event detected';
+    if(activeRange&&!activeRange.finished){
+     activeRange.shots.push({time:new Date(now).toISOString(),club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',notes:'Camera motion event detected · verify shot and add measurements',target:rangeTarget,detection:'camera-motion-beta'});
+     if(rangeSave()){rangeRender();$('rangeStatus').textContent='Possible shot event added to the log. Measurements are pending; review the entry before relying on it.';}
+     else activeRange.shots.pop();
+    }else $('autoDetectStatus').textContent+=' Start a practice session to add events to its log.';
+    setTimeout(()=>{if(autoDetectOn)$('autoDetectBadge').textContent='Listening';},1800);
+   }
+  }
+  autoDetectPrevious=new Uint8ClampedArray(pixels);
+ }catch(e){$('autoDetectStatus').textContent='Detection paused: '+(e.message||'camera frame unavailable');autoDetectStop();}
+ autoDetectBusy=false;
+}
+$('autoDetectStart').onclick=()=>{
+ if(!cameraStream||!liveVideo.videoWidth){$('autoDetectStatus').textContent='Camera is not active. Open Camera, start the rear camera, then return here.';return;}
+ if(!activeRange||activeRange.finished){$('autoDetectStatus').textContent='Start a new practice session before enabling shot-event detection.';return;}
+ autoDetectOn=true;autoDetectPrevious=null;autoDetectLastFrame=0;
+ $('autoDetectStart').disabled=true;$('autoDetectStop').disabled=false;$('autoDetectBadge').textContent='Listening';
+ $('autoDetectStatus').textContent='Detection running locally on this iPad. Sudden movement may create false alerts.';
+ autoDetectFrame=requestAnimationFrame(autoDetectLoop);
+};
+$('autoDetectStop').onclick=()=>{autoDetectStop();$('autoDetectStatus').textContent='Camera event detection stopped.';};
+$('autoDetectCamera').onclick=()=>document.querySelector('[data-tab="camera"]').click();
+
 // V23: Toptracer-inspired digital driving range and per-session shot log.
 const rangeKey='shotlytics-range-sessions-v1';
 let rangeSessions=[];try{rangeSessions=JSON.parse(localStorage.getItem(rangeKey)||'[]')}catch(e){rangeSessions=[]}
@@ -725,6 +785,7 @@ async function startCamera(){
   }
 }
 function stopCamera(){
+  if(typeof autoDetectStop==='function')autoDetectStop();
   if(mediaRecorder && mediaRecorder.state!=='inactive') mediaRecorder.stop();
   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
   liveVideo.srcObject=null;
