@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101511">
+<title>ShotLytics · Camera Calibration</title>
+<style>
+:root{color-scheme:dark;--bg:#0d120f;--panel:#171f1a;--line:#344238;--lime:#9bea37;--muted:#a9b5aa;--white:#f5f8f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:15px 18px;background:#101712;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;font-weight:800}.brand span{color:var(--lime)}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+main{max-width:900px;margin:auto;padding:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 9px}.muted{font-size:13px;color:var(--muted);line-height:1.45}
+button,input,select{font:inherit}button{background:#202a23;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:11px 13px;cursor:pointer}
+button.primary{background:var(--lime);color:#14200e;border-color:var(--lime);font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1;min-width:135px}
+video{width:100%;max-height:42vh;aspect-ratio:16/9;object-fit:contain;background:#050806;border:1px solid var(--line);border-radius:10px}
+canvas{display:block;width:100%;height:auto;max-height:48vh;object-fit:contain;background:#050806;border:1px solid var(--line);border-radius:10px;touch-action:none}
+label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}input,select{width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0e1510;color:var(--white)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.metric{font-size:28px;font-weight:750;color:var(--lime);margin:7px 0}
+.notice{border-left:3px solid var(--lime);padding:9px 11px;background:#202a23;border-radius:5px;font-size:12px;line-height:1.4}
+a{color:var(--lime)}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:5px 9px;font-size:11px;color:var(--muted)}
+@media(max-width:560px){.form{grid-template-columns:1fr}.actions button{min-width:100%}main{padding:9px}}
+</style>
+</head>
+<body>
+<header><div class="brand">SHOT<span>LYTICS</span></div><div class="sub">CAMERA CALIBRATION · V21</div></header>
+<main>
+<div class="card">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Camera calibration</h2><span class="pill">On-device · no upload</span></div>
+ <p class="muted">Capture a still frame containing two visible reference markers at a known measured separation. Drag the two green handles onto the centres of those markers. ShotLytics calculates an image scale for that camera view.</p>
+ <div class="notice">For best results, put both reference markers at the same height and depth as the ball's expected path. This produces a scale for that plane only. It does not yet measure ball speed, spin or carry.</div>
+</div>
+<div class="card">
+ <h2>1. Camera preview</h2>
+ <div class="form">
+  <div><label for="quality">Camera resolution request</label><select id="quality"><option value="1280,720">1280 × 720</option><option value="1920,1080">1920 × 1080</option><option value="640,480">640 × 480</option></select></div>
+  <div><label for="facing">Camera</label><select id="facing"><option value="environment">Rear camera</option><option value="user">Front camera</option></select></div>
+ </div>
+ <div class="actions"><button class="primary" id="start">Start camera</button><button id="stop" disabled>Stop camera</button><button id="capture" disabled>Capture calibration frame</button></div>
+ <video id="preview" autoplay muted playsinline></video>
+ <p class="muted" id="cameraStatus">Camera is off. Start the camera and allow access.</p>
+</div>
+<div class="card">
+ <h2>2. Place calibration handles</h2>
+ <p class="muted">Capture a frame, then drag handle A and handle B onto the centres of the two physical markers. You can adjust either handle until the separation is correct.</p>
+ <canvas id="image" width="1280" height="720" aria-label="Calibration image with draggable reference handles"></canvas>
+ <p class="muted" id="markerStatus">No calibration frame captured.</p>
+ <div class="form">
+  <div><label for="knownDistance">Actual marker separation (mm)</label><input id="knownDistance" type="number" min="1" step="1" value="500"></div>
+  <div><label for="cameraHeight">Camera height above mat (mm)</label><input id="cameraHeight" type="number" min="0" step="1" value="750"></div>
+  <div><label for="ballNet">Ball-to-net distance (mm)</label><input id="ballNet" type="number" min="1" step="1" value="2750"></div>
+  <div><label for="plane">Calibration plane</label><select id="plane"><option value="ball-flight">Ball-flight plane</option><option value="ball-position">Ball position / hitting plane</option><option value="other">Other measured plane</option></select></div>
+ </div>
+ <div class="metric" id="scale">— px/mm</div>
+ <p class="muted" id="separation">Capture an image and position both handles to calculate scale.</p>
+ <div class="actions"><button class="primary" id="save" disabled>Save calibration to this iPad</button><button id="reset">Reset handles</button></div>
+ <p class="muted" id="saveStatus">No calibration saved in this session yet.</p>
+</div>
+<div class="card">
+ <h2>3. Saved calibration</h2>
+ <div id="saved" class="muted">No saved calibration found.</div>
+ <div class="actions"><button id="export" disabled>Export calibration JSON</button><button id="back">Return to ShotLytics</button></div>
+</div>
+<div class="card">
+ <h2>Measurement limitations</h2>
+ <p class="muted">A single image scale is valid only near the calibrated plane. Camera perspective, lens distortion and depth changes affect the conversion. The current iPad Safari camera preview does not guarantee 240 FPS capture. The next development stage will need a verified high-frame-rate video workflow and ball-centre tracking before velocity can be reported.</p>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='shotlytics-camera-calibration-v1';
+let stream=null,frameReady=false,dragging=null,points=[{x:320,y:360,label:'A'},{x:960,y:360,label:'B'}],imageWidth=1280,imageHeight=720,calibration=null;
+const canvas=$('image'),ctx=canvas.getContext('2d',{willReadFrequently:false}),video=$('preview');
+let captured=null;
+function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(captured){ctx.drawImage(captured,0,0,canvas.width,canvas.height)}
+ else {ctx.fillStyle='#101712';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#a9b5aa';ctx.font='24px sans-serif';ctx.textAlign='center';ctx.fillText('Capture a calibration frame to begin',canvas.width/2,canvas.height/2)}
+ if(frameReady){
+  const line=points[1].x-points[0].x,mid=(points[0].y+points[1].y)/2;
+  ctx.strokeStyle='#9bea37';ctx.lineWidth=Math.max(3,canvas.width/400);ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);ctx.lineTo(points[1].x,points[1].y);ctx.stroke();ctx.setLineDash([]);
+  points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(18,canvas.width/45),0,Math.PI*2);ctx.fillStyle='rgba(155,234,55,.18)';ctx.fill();ctx.lineWidth=Math.max(4,canvas.width/320);ctx.strokeStyle='#9bea37';ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.font='bold 22px sans-serif';ctx.fillStyle='#9bea37';ctx.textAlign='center';ctx.fillText(p.label,p.x,p.y-Math.max(25,canvas.width/35));});
+ }
+ updateScale();
+}
+function scaleValues(){
+ if(!frameReady)return null;
+ const dx=points[1].x-points[0].x,dy=points[1].y-points[0].y,pixelDistance=Math.hypot(dx,dy),mm=Number($('knownDistance').value);
+ if(!(pixelDistance>0&&mm>0))return null;
+ return {pixelDistance,mm,pxPerMm:pixelDistance/mm,dx,dy};
+}
+function updateScale(){
+ const v=scaleValues();
+ if(!v){$('scale').textContent='— px/mm';$('separation').textContent='Enter a valid measured distance and position both handles.';$('save').disabled=true;return}
+ $('scale').textContent=v.pxPerMm.toFixed(4)+' px/mm';
+ $('separation').textContent='Marker separation: '+v.pixelDistance.toFixed(1)+' px for '+v.mm+' mm · angle '+(Math.atan2(v.dy,v.dx)*180/Math.PI).toFixed(1)+'° from horizontal.';
+ $('save').disabled=false;
+}
+function pointFromEvent(e){
+ const r=canvas.getBoundingClientRect();
+ return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(!frameReady)return;const p=pointFromEvent(e),radius=Math.max(32,canvas.width/25);
+ let best=-1,dist=Infinity;points.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<dist){dist=d;best=i}});
+ if(dist<radius){dragging=best;canvas.setPointerCapture(e.pointerId)}
+});
+canvas.addEventListener('pointermove',e=>{if(dragging===null)return;const p=pointFromEvent(e);points[dragging]={...points[dragging],x:Math.max(0,Math.min(canvas.width,p.x)),y:Math.max(0,Math.min(canvas.height,p.y))};draw()});
+function release(){dragging=null}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+$('start').onclick=async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access is unavailable. Open the HTTPS GitHub Pages site in Safari.');
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const [width,height]=$('quality').value.split(',').map(Number);
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:$('facing').value},width:{ideal:width},height:{ideal:height}}});
+  video.srcObject=stream;await video.play();$('start').disabled=true;$('stop').disabled=false;$('capture').disabled=false;
+  const s=stream.getVideoTracks()[0].getSettings();$('cameraStatus').textContent='Camera active · '+(s.width||'?')+' × '+(s.height||'?')+(s.frameRate?' · '+s.frameRate+' fps':'')+'.';
+ }catch(e){$('cameraStatus').textContent='Camera error: '+(e.message||e.name)}
+};
+$('stop').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('start').disabled=false;$('stop').disabled=true;$('capture').disabled=true;$('cameraStatus').textContent='Camera stopped.'};
+$('capture').onclick=()=>{
+ if(!stream||!video.videoWidth)return;
+ imageWidth=video.videoWidth;imageHeight=video.videoHeight;canvas.width=imageWidth;canvas.height=imageHeight;
+ captured=document.createElement('canvas');captured.width=imageWidth;captured.height=imageHeight;captured.getContext('2d').drawImage(video,0,0,imageWidth,imageHeight);
+ points=[{x:imageWidth*.25,y:imageHeight*.5,label:'A'},{x:imageWidth*.75,y:imageHeight*.5,label:'B'}];
+ frameReady=true;$('markerStatus').textContent='Captured '+imageWidth+' × '+imageHeight+'. Drag A and B onto the two marker centres.';draw();
+};
+$('knownDistance').oninput=updateScale;
+$('reset').onclick=()=>{points=[{x:canvas.width*.25,y:canvas.height*.5,label:'A'},{x:canvas.width*.75,y:canvas.height*.5,label:'B'}];draw()};
+$('save').onclick=()=>{
+ const v=scaleValues();if(!v)return;
+ const track=stream?.getVideoTracks()[0],s=track?.getSettings?.()||{};
+ calibration={version:1,savedAt:new Date().toISOString(),cameraFacing:$('facing').value,videoWidth:imageWidth,videoHeight:imageHeight,frameRate:s.frameRate||null,cameraHeightMm:Number($('cameraHeight').value)||null,ballToNetMm:Number($('ballNet').value)||null,plane:$('plane').value,knownDistanceMm:v.mm,pixelDistance:v.pixelDistance,pxPerMm:v.pxPerMm,markerA:{x:points[0].x,y:points[0].y},markerB:{x:points[1].x,y:points[1].y},method:'two-point still-image scale'};
+ localStorage.setItem(KEY,JSON.stringify(calibration));renderSaved();$('saveStatus').textContent='Calibration saved locally on this iPad. It is not a ball-speed measurement.';
+};
+function renderSaved(){
+ try{calibration=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){calibration=null}
+ if(!calibration){$('saved').textContent='No saved calibration found.';$('export').disabled=true;return}
+ $('saved').innerHTML='';
+ const lines=[['Scale',calibration.pxPerMm.toFixed(4)+' px/mm'],['Reference',calibration.knownDistanceMm+' mm'],['Image',calibration.videoWidth+' × '+calibration.videoHeight],['Plane',calibration.plane],['Saved',new Date(calibration.savedAt).toLocaleString()]];
+ lines.forEach(([k,v])=>{const p=document.createElement('p');p.textContent=k+': '+v;$('saved').appendChild(p)});
+ $('export').disabled=false;
+}
+$('export').onclick=()=>{if(!calibration)return;const blob=new Blob([JSON.stringify(calibration,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shotlytics-camera-calibration.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('back').onclick=()=>location.href='./';
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop())});
+renderSaved();draw();
+</script>
+</body></html>
