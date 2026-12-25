@@ -309,7 +309,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </style>
 </head><body>
 <header><div class="brand">SHOT<span>LYTICS</span></div><div class="sub">PRACTICE · ANALYSE · IMPROVE</div>
-<nav><button class="active" data-tab="practice">Practice</button><button data-tab="camera">Camera</button><button data-tab="calibration">Calibration</button><button data-tab="openvideo">Open video</button><button data-tab="analysevideo">Analyse video</button><button data-tab="birdies">18Birdies AI</button><button data-tab="analyzegolf">Analyze.Golf</button><button data-tab="insights">Club insights</button><button data-tab="history">Shot history</button><button data-tab="hardware">Hardware</button><button onclick="location.href='./calibration.html'">Calibration</button></nav></header>
+<nav><button class="active" data-tab="practice">Practice</button><button data-tab="camera">Camera</button><button data-tab="calibration">Calibration</button><button data-tab="calibration">Calibration</button><button data-tab="openvideo">Open video</button><button data-tab="analysevideo">Analyse video</button><button data-tab="birdies">18Birdies AI</button><button data-tab="analyzegolf">Analyze.Golf</button><button data-tab="insights">Club insights</button><button data-tab="history">Shot history</button><button data-tab="hardware">Hardware</button><button onclick="location.href='./calibration.html'">Calibration</button></nav></header>
 <main>
 <section id="practice">
 <div class="card"><b>Practice session</b><div class="muted">V16 · camera tools, video review and shot history</div></div>
@@ -412,9 +412,46 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
   </ol>
   <p class="muted">Important: this is a 2D image-scale calibration at the reference plane. Perspective, camera angle and depth changes can cause scale error away from that plane. It does not measure spin, 3D launch direction or carry.</p>
 </div>
+
 </section>
 
-<section id="openvideo" class="hidden">
+<section id="calibration" class="hidden">
+  <div class="card">
+    <h2>Camera calibration · V21</h2>
+    <p class="muted">Calibrate image scale using two visible markers at a known distance. Keep the markers in the same plane and depth as the ball path you want to measure.</p>
+    <div class="actions">
+      <button id="calibrationOpenCamera" class="primary">Open camera tab</button>
+      <button id="captureCalibrationFrame">Capture calibration frame</button>
+    </div>
+    <p id="calibrationStatus" class="muted">Start the rear camera, place two markers 500 mm apart in the ball-flight plane, then capture a frame.</p>
+    <canvas id="calibrationCanvas" aria-label="Calibration image. Tap the two marker centres." style="display:block;width:100%;height:auto;max-height:58vh;object-fit:contain;background:#050806;border:1px solid var(--line);border-radius:10px;touch-action:manipulation"></canvas>
+    <p class="muted">Tap the centre of marker 1, then marker 2. Tap again to restart the two-point selection.</p>
+    <div class="form">
+      <div><label for="calibrationDistance">Known marker separation (mm)</label><input id="calibrationDistance" type="number" min="1" step="1" value="500"></div>
+      <div><label>Measured pixel separation</label><input id="calibrationPixelDistance" readonly value="—"></div>
+    </div>
+    <div class="card" style="margin:12px 0 0">
+      <div class="muted">Calculated image scale</div>
+      <strong id="calibrationScale" style="font-size:28px;display:block;margin:6px 0">— px/mm</strong>
+      <p class="muted">This is a 2D image scale for the calibrated plane, not a complete 3D ball-flight calibration.</p>
+    </div>
+    <div class="actions">
+      <button id="saveCalibration" class="primary" disabled>Save calibration on this iPad</button>
+      <button id="resetCalibrationPoints">Reset marker points</button>
+      <button id="clearCalibration">Clear saved calibration</button>
+    </div>
+    <p id="savedCalibrationStatus" class="muted">No saved camera calibration.</p>
+  </div>
+  <div class="card">
+    <h2>Calibration checklist</h2>
+    <ul class="muted">
+      <li>Use a rigid 500 mm ruler or two markers measured with a tape measure.</li>
+      <li>Place the markers at the same depth as the ball flight, not on a nearer wall or the net.</li>
+      <li>Keep the iPad and camera fixed after calibration.</li>
+      <li>Repeat calibration if camera position, zoom, focus or framing changes.</li>
+    </ul>
+  </div>
+
   <div class="card">
     <h2>Open a swing video</h2>
     <p class="muted">Choose a video saved on this iPad. The clip stays on this device and is loaded locally in Safari.</p>
@@ -823,6 +860,82 @@ $('calibrationClear').onclick=()=>{
   localStorage.removeItem(calibrationKey);savedCalibration=null;renderSavedCalibration();
 };
 renderSavedCalibration();
+
+
+ 
+// V21: two-point image-scale calibration. Uses a still from the live rear-camera preview.
+const calibrationCanvas=$('calibrationCanvas');
+const calibrationContext=calibrationCanvas.getContext('2d');
+let calibrationPoints=[];
+let calibrationFrameReady=false;
+const calibrationKey='shotlytics-camera-calibration-v1';
+let calibrationBackground=null;
+function calibrationRedraw(){
+  if(!calibrationFrameReady||!calibrationBackground)return;
+  calibrationContext.putImageData(calibrationBackground,0,0);
+  calibrationPoints.forEach((p,i)=>{
+    calibrationContext.beginPath();calibrationContext.arc(p.x,p.y,Math.max(8,calibrationCanvas.width/100),0,Math.PI*2);
+    calibrationContext.fillStyle='#9bea37';calibrationContext.fill();
+    calibrationContext.lineWidth=Math.max(3,calibrationCanvas.width/500);calibrationContext.strokeStyle='#101511';calibrationContext.stroke();
+    calibrationContext.fillStyle='#101511';calibrationContext.font='bold '+Math.max(16,calibrationCanvas.width/35)+'px sans-serif';
+    calibrationContext.textAlign='center';calibrationContext.textBaseline='middle';calibrationContext.fillText(String(i+1),p.x,p.y);
+  });
+  if(calibrationPoints.length===2){
+    const a=calibrationPoints[0],b=calibrationPoints[1];
+    calibrationContext.beginPath();calibrationContext.moveTo(a.x,a.y);calibrationContext.lineTo(b.x,b.y);
+    calibrationContext.strokeStyle='#9bea37';calibrationContext.lineWidth=Math.max(3,calibrationCanvas.width/500);calibrationContext.stroke();
+  }
+}
+function calibrationUpdate(){
+  const known=Number($('calibrationDistance').value);
+  if(calibrationPoints.length===2){
+    const dx=calibrationPoints[1].x-calibrationPoints[0].x,dy=calibrationPoints[1].y-calibrationPoints[0].y;
+    const px=Math.hypot(dx,dy);
+    $('calibrationPixelDistance').value=px.toFixed(1);
+    $('calibrationScale').textContent=known>0?(px/known).toFixed(4)+' px/mm':'Enter a valid distance';
+    $('saveCalibration').disabled=!(known>0&&px>0);
+    $('calibrationStatus').textContent='Two marker centres selected. Check the points and known distance, then save.';
+  }else{
+    $('calibrationPixelDistance').value='—';$('calibrationScale').textContent='— px/mm';$('saveCalibration').disabled=true;
+    $('calibrationStatus').textContent=calibrationFrameReady?'Tap the centre of marker 1, then marker 2.':'Capture a frame from the live camera first.';
+  }
+  calibrationRedraw();
+}
+$('calibrationOpenCamera').onclick=()=>document.querySelector('[data-tab="camera"]').click();
+$('captureCalibrationFrame').onclick=()=>{
+  if(!cameraStream||!liveVideo.videoWidth||!liveVideo.videoHeight){
+    $('calibrationStatus').textContent='Camera is not active. Open the Camera tab, start the rear camera, then return here.';
+    return;
+  }
+  calibrationCanvas.width=liveVideo.videoWidth;calibrationCanvas.height=liveVideo.videoHeight;
+  calibrationContext.drawImage(liveVideo,0,0,calibrationCanvas.width,calibrationCanvas.height);
+  calibrationBackground=calibrationContext.getImageData(0,0,calibrationCanvas.width,calibrationCanvas.height);
+  calibrationFrameReady=true;calibrationPoints=[];calibrationUpdate();
+};
+calibrationCanvas.addEventListener('click',e=>{
+  if(!calibrationFrameReady)return;
+  const rect=calibrationCanvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*calibrationCanvas.width/rect.width;
+  const y=(e.clientY-rect.top)*calibrationCanvas.height/rect.height;
+  if(calibrationPoints.length>=2)calibrationPoints=[];
+  calibrationPoints.push({x,y});calibrationUpdate();
+});
+$('calibrationDistance').addEventListener('input',calibrationUpdate);
+$('resetCalibrationPoints').onclick=()=>{calibrationPoints=[];calibrationUpdate();};
+$('saveCalibration').onclick=()=>{
+  if(calibrationPoints.length!==2)return;
+  const known=Number($('calibrationDistance').value),px=Number($('calibrationPixelDistance').value);
+  if(!(known>0&&px>0))return;
+  const record={knownDistanceMm:known,pixelDistance:px,pixelsPerMm:px/known,imageWidth:calibrationCanvas.width,imageHeight:calibrationCanvas.height,points:calibrationPoints.map(p=>({x:p.x,y:p.y})),savedAt:new Date().toISOString(),method:'manual-two-point-image-scale'};
+  try{localStorage.setItem(calibrationKey,JSON.stringify(record));$('savedCalibrationStatus').textContent='Saved · '+record.pixelsPerMm.toFixed(4)+' px/mm · '+record.imageWidth+' × '+record.imageHeight+' image · '+new Date(record.savedAt).toLocaleString();}
+  catch(e){$('savedCalibrationStatus').textContent='Could not save calibration in this browser.';}
+};
+$('clearCalibration').onclick=()=>{localStorage.removeItem(calibrationKey);$('savedCalibrationStatus').textContent='Saved calibration cleared.';};
+try{
+  const saved=JSON.parse(localStorage.getItem(calibrationKey)||'null');
+  if(saved&&Number.isFinite(saved.pixelsPerMm))$('savedCalibrationStatus').textContent='Existing calibration · '+saved.pixelsPerMm.toFixed(4)+' px/mm · '+saved.imageWidth+' × '+saved.imageHeight+' image · '+new Date(saved.savedAt).toLocaleString();
+}catch(e){$('savedCalibrationStatus').textContent='Saved calibration could not be read.';}
+calibrationUpdate();
 
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});render();
 
