@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101511"><link rel="manifest" href="manifest.webmanifest">
-<title>ShotLytics</title>
+<title>Tom’s Home Simulation and Swing Analysis System</title>
 <style>
 :root{color-scheme:dark;--bg:#0d120f;--p:#171f1a;--p2:#202a23;--line:#344238;--lime:#9bea37;--muted:#a9b5aa;--w:#f5f8f4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--w);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -335,7 +335,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 @media(max-width:700px){#analyzegolf #agFrameWrap{height:68vh;min-height:480px}}
 </style>
 </head><body>
-<header><div class="brand">SHOT<span>LYTICS</span></div><div class="sub">PRACTICE · ANALYSE · IMPROVE</div>
+<header><div class="brand">TOM’S <span>HOME</span></div><div class="sub">SIMULATION &amp; SWING ANALYSIS SYSTEM</div>
 <nav><button class="active" data-tab="practice">Practice</button><button data-tab="range">Practice session</button><button data-tab="camera">Camera</button><button data-tab="display">External display</button><button data-tab="calibration">Calibration</button><button data-tab="openvideo">Open video</button><button data-tab="analysevideo">Analyse video</button><button data-tab="birdies">18Birdies AI</button><button data-tab="analyzegolf">Analyze.Golf</button><button data-tab="insights">Club insights</button><button data-tab="history">Shot history</button><button data-tab="hardware">Hardware</button></nav></header>
 <main>
 <section id="practice">
@@ -563,13 +563,13 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 <section id="birdies" class="hidden">
   <div class="card">
     <h2>18Birdies AI swing analysis</h2>
-    <p class="muted">ShotLytics records and keeps your swing. Submit the video to 18Birdies AI Coach, then bring the complete feedback back here. This is a guided transfer workflow; direct automatic account syncing is not currently supported.</p>
+    <p class="muted">Tom’s Home Simulation and Swing Analysis System records and keeps your swing. Submit the video to 18Birdies AI Coach, then bring the complete feedback back here. This is a guided transfer workflow; direct automatic account syncing is not currently supported.</p>
     <div class="actions">
       <button id="birdiesOpenCamera" class="primary">Record a swing</button>
       <button id="birdiesOpenVideo">Choose recorded video</button>
     </div>
     <ol class="muted">
-      <li>Record or select your swing in ShotLytics.</li>
+      <li>Record or select your swing in Tom’s Home Simulation and Swing Analysis System.</li>
       <li>Use the video share/open action to send it to 18Birdies, or save it to Photos and upload it in 18Birdies AI Coach → Analyse My Swing.</li>
       <li>When 18Birdies returns its analysis, enter or paste the complete feedback below and save it against this swing.</li>
     </ol>
@@ -601,25 +601,25 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 
 <section id="analyzegolf" class="hidden">
   <div class="card">
-    <div class="sectionhead"><div><h2>Analyze.Golf workspace</h2><p class="muted">Record → analyse → save, without leaving your ShotLytics dashboard.</p></div><span class="pill">iPad layout</span></div>
+    <div class="sectionhead"><div><h2>Analyze.Golf workspace</h2><p class="muted">Record → analyse → save, without leaving your Tom’s Home Simulation and Swing Analysis System dashboard.</p></div><span class="pill">iPad layout</span></div>
     <div class="actions">
       <button id="agRecord" class="primary">Record a swing</button>
       <button id="agOpenVideo">Choose video</button>
       <button id="agLaunch" class="primary">Open in Safari</button>
     </div>
-    <div class="muted" style="margin-top:10px">Select or record your swing in ShotLytics first. Then open the analysis workspace below. If the embedded site is blocked by its security settings, use Open in Safari and return here to save the report.</div>
+    <div class="muted" style="margin-top:10px">Select or record your swing in Tom’s Home Simulation and Swing Analysis System first. Then open the analysis workspace below. If the embedded site is blocked by its security settings, use Open in Safari and return here to save the report.</div>
   </div>
   <div class="card" style="padding:8px">
     <div class="sectionhead"><h2>Analyze.Golf analysis interface</h2><span id="agEmbedStatus" class="pill">Loading site…</span></div>
     <div id="agFrameWrap" style="width:100%;height:72vh;min-height:560px;max-height:900px;background:#080d0c;border:1px solid #394640;border-radius:12px;overflow:hidden">
       <iframe id="agFrame" title="Analyze.Golf swing analysis" src="https://www.analyze.golf/" allow="camera; clipboard-read; clipboard-write" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;background:#fff"></iframe>
     </div>
-    <p class="muted">If the page does not load inside this panel, it may prohibit iframe embedding. Tap Open in Safari above; this is a site security restriction, not a ShotLytics fault.</p>
+    <p class="muted">If the page does not load inside this panel, it may prohibit iframe embedding. Tap Open in Safari above; this is a site security restriction, not a Tom’s Home Simulation and Swing Analysis System fault.</p>
   </div>
   <div class="card">
     <h2>Save Analyze.Golf results</h2>
     <label class="muted">Analysis date</label><input id="agDate" type="date">
-    <label class="muted">Video filename / ShotLytics reference</label><input id="agVideo" placeholder="e.g. DTL_driver_2026-11-05.mov">
+    <label class="muted">Video filename / Tom’s Home Simulation and Swing Analysis System reference</label><input id="agVideo" placeholder="e.g. DTL_driver_2026-11-05.mov">
     <label class="muted">Camera view</label><select id="agView"><option>Down the Line (DTL)</option><option>Face-On</option><option>Other / uncertain</option></select>
     <label class="muted">Club</label><input id="agClub" placeholder="e.g. Driver, 7 iron">
     <label class="muted">Handedness</label><select id="agHand"><option>Right-handed</option><option>Left-handed</option><option>Not set</option></select>
@@ -646,7 +646,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </section>
 <section id="history" class="hidden"><div class="card"><div class="sectionhead"><h2>Shot history</h2><button id="csv">Export CSV</button></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Club</th><th>Ball mph</th><th>Club mph</th><th>Carry m</th><th>Direction</th><th>Notes</th></tr></thead><tbody id="rows"></tbody></table></div></div></section>
 <section id="hardware" class="hidden"><div class="card"><h2>Future ESP32 integration</h2><span class="pill">Not connected · planned</span><p class="muted">Future local Wi-Fi connection for calibrated optical ball-speed sensors and other validated measurement modules. This version does not connect to an ESP32 or E6.</p><ul class="muted"><li>Ball speed: optical timing gates</li><li>Club speed: separate validated sensor or camera analysis</li><li>Launch angle and direction: additional calibrated sensing</li><li>Shot timestamps and club selection</li></ul><p class="muted">Keep exporting CSV backups. Browser-local data can be lost if website data is cleared or a different browser/device is used.</p></div></section>
-<section id="display" class="hidden"><div class="card"><div class="sectionhead"><div><h2>External display</h2><div class="muted">Dedicated full-screen range and live session scoreboard</div></div><span class="pill" id="displayStatus">Ready</span></div><p class="muted">Connect a compatible external monitor or TV to the iPad Pro, then open this tab and enter presentation mode. The display uses the active practice session on this iPad.</p><div class="actions"><button class="primary" id="displayFullscreen">Enter full-screen display</button><button id="displayExit">Exit presentation mode</button><button id="displayRefresh">Refresh scoreboard</button></div><div class="muted">Use a compatible video adapter or supported wireless display mirroring. Support depends on the iPad model and display.</div></div><div class="displayBoard"><div class="displayTop"><div><div class="displayBrand">SHOT<span>LYTICS</span> RANGE</div><div class="muted">LIVE PRACTICE SESSION</div></div><div class="displayLive">SESSION BOARD</div></div><div class="displayMetrics"><div class="displayMetric"><small>SHOTS</small><strong id="displayShots">0</strong></div><div class="displayMetric"><small>AVG BALL SPEED</small><strong id="displayBall">—</strong><span>mph</span></div><div class="displayMetric"><small>AVG CARRY</small><strong id="displayCarry">—</strong><span>m</span></div><div class="displayMetric"><small>LONGEST CARRY</small><strong id="displayLongest">—</strong><span>m</span></div></div><div class="displayRangeTitle"><h2>Virtual driving range</h2><span id="displayTarget">150 m target</span></div><div class="rangeSky displaySky"><div class="rangeDistance d250">250 m</div><div class="rangeDistance d200">200 m</div><div class="rangeDistance d150">150 m</div><div class="rangeDistance d100">100 m</div><div class="rangeFairway"></div><div class="rangeGreen"></div><div class="rangePin"></div><div class="rangeGroundLabel">TEE BOX</div></div><div class="displayFooter"><span id="displayClub">Waiting for first shot</span><span id="displaySessionState">SESSION READY</span></div></div><div class="card"><h2>Two-camera setup</h2><p class="muted">Camera 1: older 9-inch iPad, primary swing view. Camera 2: iPad Pro, second angle. Open ShotLytics on each iPad and select its camera role in the Camera tab. Each iPad currently records locally; automatic cross-device video and shot synchronisation is a later networking step.</p></div></section></main><footer class="muted" style="text-align:center;padding:10px 15px 25px">ShotLytics V22 · Live camera calibration · Correct golfer silhouette overlays · Analyze.Golf workspace · Local browser storage</footer>
+<section id="display" class="hidden"><div class="card"><div class="sectionhead"><div><h2>External display</h2><div class="muted">Dedicated full-screen range and live session scoreboard</div></div><span class="pill" id="displayStatus">Ready</span></div><p class="muted">Connect a compatible external monitor or TV to the iPad Pro, then open this tab and enter presentation mode. The display uses the active practice session on this iPad.</p><div class="actions"><button class="primary" id="displayFullscreen">Enter full-screen display</button><button id="displayExit">Exit presentation mode</button><button id="displayRefresh">Refresh scoreboard</button></div><div class="muted">Use a compatible video adapter or supported wireless display mirroring. Support depends on the iPad model and display.</div></div><div class="displayBoard"><div class="displayTop"><div><div class="displayBrand">SHOT<span>LYTICS</span> RANGE</div><div class="muted">LIVE PRACTICE SESSION</div></div><div class="displayLive">SESSION BOARD</div></div><div class="displayMetrics"><div class="displayMetric"><small>SHOTS</small><strong id="displayShots">0</strong></div><div class="displayMetric"><small>AVG BALL SPEED</small><strong id="displayBall">—</strong><span>mph</span></div><div class="displayMetric"><small>AVG CARRY</small><strong id="displayCarry">—</strong><span>m</span></div><div class="displayMetric"><small>LONGEST CARRY</small><strong id="displayLongest">—</strong><span>m</span></div></div><div class="displayRangeTitle"><h2>Virtual driving range</h2><span id="displayTarget">150 m target</span></div><div class="rangeSky displaySky"><div class="rangeDistance d250">250 m</div><div class="rangeDistance d200">200 m</div><div class="rangeDistance d150">150 m</div><div class="rangeDistance d100">100 m</div><div class="rangeFairway"></div><div class="rangeGreen"></div><div class="rangePin"></div><div class="rangeGroundLabel">TEE BOX</div></div><div class="displayFooter"><span id="displayClub">Waiting for first shot</span><span id="displaySessionState">SESSION READY</span></div></div><div class="card"><h2>Two-camera setup</h2><p class="muted">Camera 1: older 9-inch iPad, primary swing view. Camera 2: iPad Pro, second angle. Open Tom’s Home Simulation and Swing Analysis System on each iPad and select its camera role in the Camera tab. Each iPad currently records locally; automatic cross-device video and shot synchronisation is a later networking step.</p></div></section></main><footer class="muted" style="text-align:center;padding:10px 15px 25px">Tom’s Home Simulation and Swing Analysis System V22 · Live camera calibration · Correct golfer silhouette overlays · Analyze.Golf workspace · Local browser storage</footer>
 <script>
 const K='shotlytics-shots-v1';let shots=JSON.parse(localStorage.getItem(K)||'[]');const $=x=>document.getElementById(x);
 function avg(a,k){let v=a.map(s=>Number(s[k])).filter(n=>n>0&&Number.isFinite(n));return v.length?(v.reduce((x,y)=>x+y,0)/v.length).toFixed(1):'—'}
@@ -900,7 +900,7 @@ $('swingFile').addEventListener('change',e=>{
 $('openInAnalysis').onclick=()=>document.querySelector('[data-tab="analysevideo"]').click();
 $('analyseRecorded').onclick=()=>{
   if(!videoBlob)return;
-  const fileName='Latest ShotLytics camera recording';
+  const fileName='Latest Tom’s Home Simulation and Swing Analysis System camera recording';
   loadAnalysisClip(fileName,URL.createObjectURL(videoBlob));
   document.querySelector('[data-tab="analysevideo"]').click();
 };
@@ -1078,7 +1078,7 @@ $('saveBirdies').onclick=()=>{
  catch(e){birdiesRecords.pop();$('birdiesStatus').textContent='Storage is full. Export existing analyses and shorten very large text entries.';}
 };
 $('exportBirdies').onclick=()=>{
- const blob=new Blob([JSON.stringify({format:'ShotLytics 18Birdies archive',version:1,records:birdiesRecords},null,2)],{type:'application/json'});
+ const blob=new Blob([JSON.stringify({format:'Tom’s Home Simulation and Swing Analysis System 18Birdies archive',version:1,records:birdiesRecords},null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shotlytics-18birdies-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $('importBirdies').onclick=()=>$('birdiesImportFile').click();
@@ -1125,7 +1125,7 @@ document.getElementById('agSave').onclick=()=>{
  catch(e){agRecords.pop();document.getElementById('agStatus').textContent='Storage is full. Export a backup and reduce large text entries.';}
 };
 document.getElementById('agExport').onclick=()=>{
- const blob=new Blob([JSON.stringify({format:'ShotLytics Analyze.Golf archive',version:1,records:agRecords},null,2)],{type:'application/json'});
+ const blob=new Blob([JSON.stringify({format:'Tom’s Home Simulation and Swing Analysis System Analyze.Golf archive',version:1,records:agRecords},null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shotlytics-analyzegolf-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 document.getElementById('agImport').onclick=()=>document.getElementById('agImportFile').click();
