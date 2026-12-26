@@ -261,6 +261,9 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 
 
 .videoGuideWrap{position:relative;width:100%;min-width:0}
+.ballTrackOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;touch-action:none}
+.ballTrackOverlay.selecting{pointer-events:auto;cursor:crosshair}
+
 .videoGuideWrap .cameraView{display:block}
 .swingGuide{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;opacity:.5;pointer-events:none}
 .guideControls{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px}
@@ -372,7 +375,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 <div class="rangeGroundLabel">TEE BOX</div>
 </div>
 <div class="rangeTargets" id="rangeTargets"><button data-target="100">100 m</button><button data-target="150" class="active">150 m</button><button data-target="200">200 m</button><button data-target="250">250 m</button><button data-target="300">300 m</button></div>
-<p class="muted">The flight trace is a visual session aid based on the entered carry and direction. It is not live optical ball tracking.</p>
+<p class="muted">The range flight display is a practice visual. Optical ball tracking is available below and on the camera preview; its first version records a 2D pixel path only.</p>
 </div>
 <div class="card">
 <h2>Log shot</h2>
@@ -390,11 +393,17 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 </div>
 <div class="actions"><button class="primary" id="rangeLog" disabled>Log shot</button><button id="rangeClearForm">Clear entry</button></div>
 <p class="muted">Measurements are entered from a launch monitor or practice notes. The camera-only site does not currently measure these values.</p>
-<div class="card" style="margin-top:12px">
-<div class="sectionhead"><h2>Camera shot-event detection · Beta</h2><span class="pill" id="autoDetectBadge">Off</span></div>
-<p class="muted">Uses low-resolution frame-difference analysis on the live camera to flag sudden movement near the hitting area. It is an event trigger, not confirmed golf-ball recognition or a speed measurement.</p>
-<div class="actions"><button id="autoDetectStart">Enable camera detection</button><button id="autoDetectStop" disabled>Stop detection</button><button id="autoDetectCamera">Open camera tab</button></div>
-<p class="muted" id="autoDetectStatus">Start the camera first, then enable detection. Keep the hitting area in view and avoid moving in front of the camera.</p>
+<div class="card ballTrackPanel" style="margin-top:12px">
+<div class="sectionhead"><h2>Optical ball tracking · Beta</h2><span class="pill" id="ballTrackBadge">Off</span></div>
+<p class="muted">Tracks a small moving ball-shaped object inside a user-selected region of the live camera image. Processing runs locally on this iPad. This first version records a visual trajectory in pixels; it does not claim measured ball speed, spin, carry or 3D flight.</p>
+<div class="actions"><button id="ballTrackSelectRoi">Select tracking area</button><button class="primary" id="ballTrackStart">Start ball tracking</button><button id="ballTrackStop" disabled>Stop tracking</button><button id="ballTrackClearRoi">Clear area</button></div>
+<div class="grid" style="margin-top:12px">
+<div class="metric"><small>Tracked events</small><strong id="ballTrackEvents">0</strong></div>
+<div class="metric"><small>Last track length</small><strong id="ballTrackLength">—</strong><span class="muted">frames</span></div>
+<div class="metric"><small>Image movement</small><strong id="ballTrackRate">—</strong><span class="muted">px/frame</span></div>
+</div>
+<p class="muted" id="ballTrackStatus">Start the camera on this iPad, select the ball-flight area in the camera preview, then start a practice session and tracking.</p>
+<p class="muted">For best results: fixed rear camera, bright ball against a darker uncluttered background, good lighting, and a tight region around the expected ball path. A 30 fps camera may miss a fast ball; tracking quality must be tested in your actual setup.</p>
 </div>
 </div>
 </div>
@@ -412,7 +421,8 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
   <div class="cameraPreviewPane">
     <div class="videoGuideWrap">
       <video id="liveVideo" class="cameraView" autoplay muted playsinline></video>
-      <img id="swingGuide" class="swingGuide" src="./golfer_dtl.png" alt="Semi-transparent right-handed DTL golfer position overlay">
+      <img id="swingGuide" class="swingGuide" src="./golfer_dtl.png" alt="Camera positioning reference overlay">
+      <canvas id="ballTrackOverlay" class="ballTrackOverlay" aria-label="Ball tracking area selection and detected ball path"></canvas>
     </div>
     <div class="cameraSettings">
       <div><label>Camera quality</label><select id="cameraQuality"><option value="1280,720,30">720p · 30 fps (recommended)</option><option value="1920,1080,30">1080p · 30 fps</option><option value="640,480,30">480p · 30 fps</option></select></div>
@@ -666,58 +676,155 @@ $('csv').onclick=()=>{let c=['time','club','ball','clubSpeed','launch','carry','
 
 
 
-// V24: experimental on-device camera motion event trigger for practice sessions.
-let autoDetectOn=false,autoDetectFrame=0,autoDetectLastFrame=0,autoDetectLastEvent=0,autoDetectCanvas=null,autoDetectCtx=null,autoDetectPrevious=null,autoDetectBusy=false;
-function autoDetectStop(){
- autoDetectOn=false;if(autoDetectFrame)cancelAnimationFrame(autoDetectFrame);autoDetectFrame=0;autoDetectPrevious=null;
- const stop=$('autoDetectStop'),start=$('autoDetectStart');if(stop)stop.disabled=true;if(start)start.disabled=false;
- if($('autoDetectBadge'))$('autoDetectBadge').textContent='Off';
+// V26: on-device optical ball tracking (single-camera visual trajectory prototype).
+let ballTrackOn=false,ballTrackFrame=0,ballTrackLastFrame=0,ballTrackCanvas=null,ballTrackCtx=null,ballTrackPrevious=null;
+let ballTrackROI=null,ballTrackSelecting=false,ballTrackDrag=null,ballTrackPoints=[],ballTrackLastSeen=0,ballTrackSaved=false,ballTrackEventCount=0,ballTrackLastSaved=0;
+const ballTrackRoiKey='shotlytics-ball-track-roi-v1';
+const ballTrackOverlay=$('ballTrackOverlay');
+function ballTrackLoadROI(){try{ballTrackROI=JSON.parse(localStorage.getItem(ballTrackRoiKey)||'null')}catch(e){ballTrackROI=null}}
+function ballTrackSaveROI(){try{localStorage.setItem(ballTrackRoiKey,JSON.stringify(ballTrackROI))}catch(e){}}
+function ballTrackOverlaySync(){
+ if(!ballTrackOverlay||!liveVideo.videoWidth)return;
+ if(ballTrackOverlay.width!==liveVideo.videoWidth||ballTrackOverlay.height!==liveVideo.videoHeight){ballTrackOverlay.width=liveVideo.videoWidth;ballTrackOverlay.height=liveVideo.videoHeight;}
+ ballTrackDrawOverlay();
 }
-function autoDetectLoop(ts){
- if(!autoDetectOn)return;
- autoDetectFrame=requestAnimationFrame(autoDetectLoop);
- if(ts-autoDetectLastFrame<100||autoDetectBusy)return;
- autoDetectLastFrame=ts;
- if(!cameraStream||liveVideo.readyState<2||!liveVideo.videoWidth)return;
- autoDetectBusy=true;
- try{
-  if(!autoDetectCanvas){autoDetectCanvas=document.createElement('canvas');autoDetectCanvas.width=96;autoDetectCanvas.height=54;autoDetectCtx=autoDetectCanvas.getContext('2d',{willReadFrequently:true});}
-  autoDetectCtx.drawImage(liveVideo,0,0,96,54);
-  const pixels=autoDetectCtx.getImageData(0,0,96,54).data;
-  if(autoDetectPrevious){
-   let changed=0,total=0;
-   for(let i=0;i<pixels.length;i+=4){
-    const diff=(Math.abs(pixels[i]-autoDetectPrevious[i])+Math.abs(pixels[i+1]-autoDetectPrevious[i+1])+Math.abs(pixels[i+2]-autoDetectPrevious[i+2]))/3;
-    total+=diff;if(diff>34)changed++;
-   }
-   const ratio=changed/(96*54),mean=total/(96*54);
-   const now=Date.now();
-   if(ratio>.19&&mean>11&&now-autoDetectLastEvent>2800){
-    autoDetectLastEvent=now;
-    $('autoDetectStatus').textContent='Possible swing / impact movement detected at '+new Date(now).toLocaleTimeString()+'. Check the session log; verify this event before treating it as a shot.';
-    $('autoDetectBadge').textContent='Event detected';
-    if(activeRange&&!activeRange.finished){
-     activeRange.shots.push({time:new Date(now).toISOString(),club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',notes:'Camera motion event detected · verify shot and add measurements',target:rangeTarget,detection:'camera-motion-beta'});
-     if(rangeSave()){rangeRender();$('rangeStatus').textContent='Possible shot event added to the log. Measurements are pending; review the entry before relying on it.';}
-     else activeRange.shots.pop();
-    }else $('autoDetectStatus').textContent+=' Start a practice session to add events to its log.';
-    setTimeout(()=>{if(autoDetectOn)$('autoDetectBadge').textContent='Listening';},1800);
-   }
+function ballTrackDrawOverlay(){
+ if(!ballTrackOverlay)return;
+ const c=ballTrackOverlay,ctx=c.getContext('2d');if(!ctx)return;
+ ctx.clearRect(0,0,c.width,c.height);
+ if(ballTrackROI){
+  const x=ballTrackROI.x*c.width,y=ballTrackROI.y*c.height,w=ballTrackROI.w*c.width,h=ballTrackROI.h*c.height;
+  ctx.fillStyle='rgba(155,234,55,.08)';ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle='#9bea37';ctx.lineWidth=Math.max(2,c.width/500);ctx.setLineDash([10,7]);ctx.strokeRect(x,y,w,h);ctx.setLineDash([]);
+  ctx.fillStyle='#9bea37';ctx.font='bold '+Math.max(14,c.width/65)+'px sans-serif';ctx.fillText('BALL TRACK AREA',x+8,Math.max(20,y+22));
+ }
+ if(ballTrackDrag){
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(2,c.width/500);ctx.setLineDash([7,5]);
+  ctx.strokeRect(ballTrackDrag.x0,ballTrackDrag.y0,ballTrackDrag.x1-ballTrackDrag.x0,ballTrackDrag.y1-ballTrackDrag.y0);ctx.setLineDash([]);
+ }
+ if(ballTrackPoints.length){
+  ctx.strokeStyle='#ffdf4d';ctx.lineWidth=Math.max(3,c.width/420);ctx.beginPath();
+  ballTrackPoints.forEach((p,i)=>{if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)});ctx.stroke();
+  const p=ballTrackPoints[ballTrackPoints.length-1];ctx.fillStyle='#ffdf4d';ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,c.width/150),0,Math.PI*2);ctx.fill();
+ }
+}
+function ballTrackSelectArea(){
+ if(!cameraStream||!liveVideo.videoWidth){$('ballTrackStatus').textContent='Start the camera on this iPad first, then select the tracking area.';document.querySelector('[data-tab="camera"]').click();return;}
+ ballTrackSelecting=true;ballTrackOverlay.classList.add('selecting');$('ballTrackStatus').textContent='On the camera preview, drag a rectangle around the expected ball-flight path. Keep the rectangle tight and exclude as much of the golfer as possible.';document.querySelector('[data-tab="camera"]').click();ballTrackOverlaySync();
+}
+ballTrackOverlay.addEventListener('pointerdown',e=>{
+ if(!ballTrackSelecting)return;
+ const r=ballTrackOverlay.getBoundingClientRect(),sx=ballTrackOverlay.width/r.width,sy=ballTrackOverlay.height/r.height;
+ const x=(e.clientX-r.left)*sx,y=(e.clientY-r.top)*sy;
+ ballTrackDrag={x0:x,y0:y,x1:x,y1:y};ballTrackOverlay.setPointerCapture(e.pointerId);ballTrackDrawOverlay();
+});
+ballTrackOverlay.addEventListener('pointermove',e=>{
+ if(!ballTrackSelecting||!ballTrackDrag)return;
+ const r=ballTrackOverlay.getBoundingClientRect(),sx=ballTrackOverlay.width/r.width,sy=ballTrackOverlay.height/r.height;
+ ballTrackDrag.x1=(e.clientX-r.left)*sx;ballTrackDrag.y1=(e.clientY-r.top)*sy;ballTrackDrawOverlay();
+});
+ballTrackOverlay.addEventListener('pointerup',()=>{
+ if(!ballTrackSelecting||!ballTrackDrag)return;
+ const d=ballTrackDrag,x=Math.min(d.x0,d.x1),y=Math.min(d.y0,d.y1),w=Math.abs(d.x1-d.x0),h=Math.abs(d.y1-d.y0);
+ ballTrackDrag=null;ballTrackSelecting=false;ballTrackOverlay.classList.remove('selecting');
+ if(w<20||h<20){$('ballTrackStatus').textContent='Area too small. Select a larger rectangle around the expected ball path.';ballTrackDrawOverlay();return;}
+ ballTrackROI={x:x/ballTrackOverlay.width,y:y/ballTrackOverlay.height,w:w/ballTrackOverlay.width,h:h/ballTrackOverlay.height};ballTrackSaveROI();ballTrackDrawOverlay();
+ $('ballTrackStatus').textContent='Tracking area saved on this iPad. Return to the Driving Range and start tracking.';
+});
+function ballTrackStop(){
+ ballTrackOn=false;if(ballTrackFrame)cancelAnimationFrame(ballTrackFrame);ballTrackFrame=0;ballTrackPrevious=null;ballTrackPoints=[];ballTrackSaved=false;
+ if($('ballTrackStop'))$('ballTrackStop').disabled=true;
+ if($('ballTrackStart'))$('ballTrackStart').disabled=false;
+ if($('ballTrackBadge'))$('ballTrackBadge').textContent='Off';
+ if(ballTrackOverlay)ballTrackDrawOverlay();
+}
+function autoDetectStop(){ballTrackStop()}
+function ballTrackCandidate(current,previous,w,h,roi){
+ const mask=new Uint8Array(w*h),visited=new Uint8Array(w*h),queue=new Int32Array(w*h);
+ const x0=Math.max(1,Math.floor(roi.x*w)),x1=Math.min(w-1,Math.ceil((roi.x+roi.w)*w));
+ const y0=Math.max(1,Math.floor(roi.y*h)),y1=Math.min(h-1,Math.ceil((roi.y+roi.h)*h));
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const i=(y*w+x)*4,old=(y*w+x)*4;
+  const diff=(Math.abs(current[i]-previous[old])+Math.abs(current[i+1]-previous[old+1])+Math.abs(current[i+2]-previous[old+2]))/3;
+  const lum=.2126*current[i]+.7152*current[i+1]+.0722*current[i+2];
+  if(diff>34&&lum>118)mask[y*w+x]=1;
+ }
+ let best=null,bestScore=Infinity;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const seed=y*w+x;if(!mask[seed]||visited[seed])continue;
+  let head=0,tail=0,sumX=0,sumY=0,minX=x,maxX=x,minY=y,maxY=y;
+  queue[tail++]=seed;visited[seed]=1;
+  while(head<tail&&tail<queue.length){
+   const n=queue[head++],px=n%w,py=(n/w)|0;sumX+=px;sumY+=py;
+   if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;
+   const ns=[n-1,n+1,n-w,n+w];
+   for(let k=0;k<4;k++){const q=ns[k];if(q<0||q>=w*h||visited[q]||!mask[q])continue;const qx=q%w,qy=(q/w)|0;if(Math.abs(qx-px)>1||Math.abs(qy-py)>1)continue;visited[q]=1;queue[tail++]=q;}
   }
-  autoDetectPrevious=new Uint8ClampedArray(pixels);
- }catch(e){$('autoDetectStatus').textContent='Detection paused: '+(e.message||'camera frame unavailable');autoDetectStop();}
- autoDetectBusy=false;
+  const area=tail,bw=maxX-minX+1,bh=maxY-minY+1;
+  if(area<1||area>42||bw>13||bh>13)continue;
+  const cx=sumX/area,cy=sumY/area;
+  let score=Math.abs(area-7)*1.4+bw+bh;
+  if(ballTrackPoints.length){const p=ballTrackPoints[ballTrackPoints.length-1],dx=cx/(w)*liveVideo.videoWidth-p.x,dy=cy/(h)*liveVideo.videoHeight-p.y;const dist=Math.hypot(dx,dy)/(Math.max(1,liveVideo.videoWidth/w));score+=dist*.35;if(dist>liveVideo.videoWidth*.24)score+=100;}
+  if(score<bestScore){bestScore=score;best={x:cx,y:cy,area,score};}
+ }
+ return best;
 }
-$('autoDetectStart').onclick=()=>{
- if(!cameraStream||!liveVideo.videoWidth){$('autoDetectStatus').textContent='Camera is not active. Open Camera, start the rear camera, then return here.';return;}
- if(!activeRange||activeRange.finished){$('autoDetectStatus').textContent='Start a new practice session before enabling shot-event detection.';return;}
- autoDetectOn=true;autoDetectPrevious=null;autoDetectLastFrame=0;
- $('autoDetectStart').disabled=true;$('autoDetectStop').disabled=false;$('autoDetectBadge').textContent='Listening';
- $('autoDetectStatus').textContent='Detection running locally on this iPad. Sudden movement may create false alerts.';
- autoDetectFrame=requestAnimationFrame(autoDetectLoop);
+function ballTrackSaveEvent(){
+ if(!activeRange||activeRange.finished||ballTrackSaved||ballTrackPoints.length<3)return;
+ const first=ballTrackPoints[0],last=ballTrackPoints[ballTrackPoints.length-1];
+ const length=ballTrackPoints.reduce((sum,p,i)=>i?sum+Math.hypot(p.x-ballTrackPoints[i-1].x,p.y-ballTrackPoints[i-1].y):0,0);
+ if(length<10)return;
+ const pxFrame=length/Math.max(1,ballTrackPoints.length-1);
+ const confidence=Math.max(0,Math.min(99,Math.round(35+ballTrackPoints.length*7-Math.max(0,pxFrame-35)*.4)));
+ const record={time:new Date().toISOString(),club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',target:rangeTarget,notes:'Optical ball track · '+ballTrackPoints.length+' frames · '+pxFrame.toFixed(1)+' px/frame · visual confidence '+confidence+'% (not a speed measurement)',detection:'optical-ball-track',track:{frames:ballTrackPoints.length,pathLengthPx:Number(length.toFixed(1)),pxPerFrame:Number(pxFrame.toFixed(1)),confidence,points:ballTrackPoints.map(p=>({x:Math.round(p.x),y:Math.round(p.y),t:p.t}))}};
+ activeRange.shots.push(record);
+ if(!rangeSave()){activeRange.shots.pop();return;}
+ ballTrackSaved=true;ballTrackEventCount++;$('ballTrackEvents').textContent=String(ballTrackEventCount);$('ballTrackLength').textContent=String(ballTrackPoints.length);$('ballTrackRate').textContent=pxFrame.toFixed(1);
+ $('ballTrackStatus').textContent='Ball-like moving object tracked and saved to the session. Review the overlay and shot log; this is a 2D visual track, not a calibrated launch measurement.';
+ rangeRender();
+}
+function ballTrackLoop(ts){
+ if(!ballTrackOn)return;
+ ballTrackFrame=requestAnimationFrame(ballTrackLoop);
+ if(ts-ballTrackLastFrame<33||!cameraStream||liveVideo.readyState<2||!liveVideo.videoWidth)return;
+ ballTrackLastFrame=ts;
+ try{
+  if(!ballTrackROI){$('ballTrackStatus').textContent='Select a tracking area before starting.';ballTrackStop();return;}
+  if(!ballTrackCanvas){ballTrackCanvas=document.createElement('canvas');ballTrackCanvas.width=160;ballTrackCanvas.height=90;ballTrackCtx=ballTrackCanvas.getContext('2d',{willReadFrequently:true});}
+  const w=ballTrackCanvas.width,h=ballTrackCanvas.height;ballTrackCtx.drawImage(liveVideo,0,0,w,h);
+  const frame=ballTrackCtx.getImageData(0,0,w,h).data;
+  if(ballTrackPrevious){
+   const candidate=ballTrackCandidate(frame,ballTrackPrevious,w,h,ballTrackROI),now=performance.now();
+   if(candidate){
+    const point={x:candidate.x/w*liveVideo.videoWidth,y:candidate.y/h*liveVideo.videoHeight,t:now};
+    if(ballTrackPoints.length&&now-ballTrackLastSeen<170){
+     const p=ballTrackPoints[ballTrackPoints.length-1],dist=Math.hypot(point.x-p.x,point.y-p.y);
+     if(dist<liveVideo.videoWidth*.24){ballTrackPoints.push(point);if(ballTrackPoints.length>18)ballTrackPoints.shift();}
+     else{ballTrackPoints=[point];ballTrackSaved=false;}
+    }else{ballTrackPoints=[point];ballTrackSaved=false;}
+    ballTrackLastSeen=now;
+    if(ballTrackPoints.length>=3)ballTrackSaveEvent();
+   }else if(now-ballTrackLastSeen>170){ballTrackPoints=[];ballTrackSaved=false;}
+   ballTrackDrawOverlay();
+  }
+  ballTrackPrevious=new Uint8ClampedArray(frame);
+ }catch(e){$('ballTrackStatus').textContent='Tracking stopped: '+(e.message||'camera frame unavailable');ballTrackStop();}
+}
+$('ballTrackSelectRoi').onclick=ballTrackSelectArea;
+$('ballTrackClearRoi').onclick=()=>{ballTrackROI=null;ballTrackSaveROI();ballTrackDrawOverlay();$('ballTrackStatus').textContent='Tracking area cleared. Select a new rectangle on the camera preview.';};
+$('ballTrackStart').onclick=()=>{
+ if(!cameraStream||!liveVideo.videoWidth){$('ballTrackStatus').textContent='Start the camera on this iPad first.';document.querySelector('[data-tab="camera"]').click();return;}
+ if(!activeRange||activeRange.finished){$('ballTrackStatus').textContent='Start a driving-range session before tracking shots.';return;}
+ if(!ballTrackROI){$('ballTrackStatus').textContent='Select a tracking area on the camera preview first.';ballTrackSelectArea();return;}
+ ballTrackStop();ballTrackOn=true;ballTrackPrevious=null;ballTrackLastFrame=0;ballTrackLastSeen=0;ballTrackSaved=false;
+ $('ballTrackStart').disabled=true;$('ballTrackStop').disabled=false;$('ballTrackBadge').textContent='Tracking';$('ballTrackStatus').textContent='Tracking locally on this iPad. Keep the camera fixed and make one shot at a time.';
+ if(swingGuide)swingGuide.style.display='none';
+ ballTrackFrame=requestAnimationFrame(ballTrackLoop);
 };
-$('autoDetectStop').onclick=()=>{autoDetectStop();$('autoDetectStatus').textContent='Camera event detection stopped.';};
-$('autoDetectCamera').onclick=()=>document.querySelector('[data-tab="camera"]').click();
+$('ballTrackStop').onclick=()=>{ballTrackStop();$('ballTrackStatus').textContent='Ball tracking stopped.';};
+$('autoDetectCamera')?.addEventListener('click',()=>document.querySelector('[data-tab="camera"]').click());
+ballTrackLoadROI();
+ballTrackOverlaySync();
 
 // V23: Toptracer-inspired digital driving range and per-session shot log.
 const rangeKey='shotlytics-range-sessions-v1';
@@ -806,6 +913,7 @@ async function startCamera(){
     liveVideo.pause(); liveVideo.removeAttribute('src'); liveVideo.controls=false; liveVideo.muted=true;
     liveVideo.pause();liveVideo.removeAttribute('src');liveVideo.controls=false;liveVideo.muted=true;liveVideo.srcObject=cameraStream;
     await liveVideo.play();
+    ballTrackOverlaySync();
     $('startCamera').disabled=true; $('stopCamera').disabled=false; $('recordVideo').disabled=false;
     const track=cameraStream.getVideoTracks()[0], settings=track.getSettings?track.getSettings():{};
     $('cameraStatus').textContent='Camera active · '+(settings.width||'')+' × '+(settings.height||'')+(settings.frameRate?' · '+Math.round(settings.frameRate)+' fps':'')+'.';
