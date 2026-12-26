@@ -375,7 +375,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 <div class="rangeGroundLabel">TEE BOX</div>
 </div>
 <div class="rangeTargets" id="rangeTargets"><button data-target="100">100 m</button><button data-target="150" class="active">150 m</button><button data-target="200">200 m</button><button data-target="250">250 m</button><button data-target="300">300 m</button></div>
-<p class="muted">The range flight display is a practice visual. Optical ball tracking is available below and on the camera preview; its first version records a 2D pixel path only.</p>
+<p class="muted">The range flight display is a practice visual. Optical ball tracking is available below and on the camera preview; its V2 uses a higher-resolution image and longer trajectory history. Calibrated 2D image-plane speed is shown only when a scale is saved; it is not a launch monitor.</p>
 </div>
 <div class="card">
 <h2>Log shot</h2>
@@ -394,13 +394,13 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 <div class="actions"><button class="primary" id="rangeLog" disabled>Log shot</button><button id="rangeClearForm">Clear entry</button></div>
 <p class="muted">Measurements are entered from a launch monitor or practice notes. The camera-only site does not currently measure these values.</p>
 <div class="card ballTrackPanel" style="margin-top:12px">
-<div class="sectionhead"><h2>Optical ball tracking · Beta</h2><span class="pill" id="ballTrackBadge">Off</span></div>
+<div class="sectionhead"><h2>Ball Tracking 2 · Optical trajectory</h2><span class="pill" id="ballTrackBadge">Off</span></div>
 <p class="muted">Tracks a small moving ball-shaped object inside a user-selected region of the live camera image. Processing runs locally on this iPad. This first version records a visual trajectory in pixels; it does not claim measured ball speed, spin, carry or 3D flight.</p>
 <div class="actions"><button id="ballTrackSelectRoi">Select tracking area</button><button class="primary" id="ballTrackStart">Start ball tracking</button><button id="ballTrackStop" disabled>Stop tracking</button><button id="ballTrackClearRoi">Clear area</button></div>
 <div class="grid" style="margin-top:12px">
 <div class="metric"><small>Tracked events</small><strong id="ballTrackEvents">0</strong></div>
 <div class="metric"><small>Last track length</small><strong id="ballTrackLength">—</strong><span class="muted">frames</span></div>
-<div class="metric"><small>Image movement</small><strong id="ballTrackRate">—</strong><span class="muted">px/frame</span></div>
+<div class="metric"><small>Image movement</small><strong id="ballTrackRate">—</strong><span class="muted">px/frame</span></div><div class="metric"><small>Image-plane speed</small><strong id="ballTrackSpeed">—</strong><span class="muted">km/h · calibrated 2D only</span></div>
 </div>
 <p class="muted" id="ballTrackStatus">Start the camera on this iPad, select the ball-flight area in the camera preview, then start a practice session and tracking.</p>
 <p class="muted">For best results: fixed rear camera, bright ball against a darker uncluttered background, good lighting, and a tight region around the expected ball path. A 30 fps camera may miss a fast ball; tracking quality must be tested in your actual setup.</p>
@@ -747,7 +747,7 @@ function ballTrackCandidate(current,previous,w,h,roi){
   const i=(y*w+x)*4,old=(y*w+x)*4;
   const diff=(Math.abs(current[i]-previous[old])+Math.abs(current[i+1]-previous[old+1])+Math.abs(current[i+2]-previous[old+2]))/3;
   const lum=.2126*current[i]+.7152*current[i+1]+.0722*current[i+2];
-  if(diff>34&&lum>118)mask[y*w+x]=1;
+  if(diff>38&&lum>132)mask[y*w+x]=1;
  }
  let best=null,bestScore=Infinity;
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
@@ -775,12 +775,14 @@ function ballTrackSaveEvent(){
  const length=ballTrackPoints.reduce((sum,p,i)=>i?sum+Math.hypot(p.x-ballTrackPoints[i-1].x,p.y-ballTrackPoints[i-1].y):0,0);
  if(length<10)return;
  const pxFrame=length/Math.max(1,ballTrackPoints.length-1);
- const confidence=Math.max(0,Math.min(99,Math.round(35+ballTrackPoints.length*7-Math.max(0,pxFrame-35)*.4)));
- const record={time:new Date().toISOString(),club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',target:rangeTarget,notes:'Optical ball track · '+ballTrackPoints.length+' frames · '+pxFrame.toFixed(1)+' px/frame · visual confidence '+confidence+'% (not a speed measurement)',detection:'optical-ball-track',track:{frames:ballTrackPoints.length,pathLengthPx:Number(length.toFixed(1)),pxPerFrame:Number(pxFrame.toFixed(1)),confidence,points:ballTrackPoints.map(p=>({x:Math.round(p.x),y:Math.round(p.y),t:p.t}))}};
+ const confidence=Math.max(1,Math.min(99,Math.round(35+ballTrackPoints.length*1.1-Math.max(0,pxFrame-35)*.25)));
+ const cal=(()=>{try{const role=$('cameraRole')?.value==='camera2'?'camera2':'camera1';return JSON.parse(localStorage.getItem('shotlytics-camera-calibration-'+role+'-v1')||'null')}catch(e){return null}})();
+ const elapsed=(last.t-first.t)/1000,speedMps=cal&&cal.pixelsPerMm>0&&elapsed>0?Math.hypot(last.x-first.x,last.y-first.y)/cal.pixelsPerMm/1000/elapsed:null;
+ const record={time:new Date().toISOString(),club:$('rangeClub').value,ball:'',clubSpeed:'',launch:'',carry:'',total:'',side:0,sideLabel:'Not measured',peak:'',spin:'',target:rangeTarget,notes:'Optical ball track V2 · '+ballTrackPoints.length+' frames · '+pxFrame.toFixed(1)+' px/frame · '+(speedMps===null?'no valid calibration':'2D image-plane speed '+(speedMps*3.6).toFixed(1)+' km/h')+' · confidence '+confidence+'% (not true 3D launch speed)',detection:'optical-ball-track-v2',track:{version:2,frames:ballTrackPoints.length,pathLengthPx:Number(length.toFixed(1)),pxPerFrame:Number(pxFrame.toFixed(1)),durationMs:Math.round(elapsed*1000),imagePlaneSpeedMps:speedMps===null?null:Number(speedMps.toFixed(3)),calibration:cal&&cal.pixelsPerMm?{cameraRole:cal.cameraRole,pixelsPerMm:cal.pixelsPerMm}:null,confidence,points:ballTrackPoints.map(p=>({x:Math.round(p.x),y:Math.round(p.y),t:p.t}))}};
  activeRange.shots.push(record);
  if(!rangeSave()){activeRange.shots.pop();return;}
- ballTrackSaved=true;ballTrackEventCount++;$('ballTrackEvents').textContent=String(ballTrackEventCount);$('ballTrackLength').textContent=String(ballTrackPoints.length);$('ballTrackRate').textContent=pxFrame.toFixed(1);
- $('ballTrackStatus').textContent='Ball-like moving object tracked and saved to the session. Review the overlay and shot log; this is a 2D visual track, not a calibrated launch measurement.';
+ ballTrackSaved=true;ballTrackEventCount++;$('ballTrackEvents').textContent=String(ballTrackEventCount);$('ballTrackLength').textContent=String(ballTrackPoints.length);$('ballTrackRate').textContent=pxFrame.toFixed(1);const speedEl=$('ballTrackSpeed');if(speedEl)speedEl.textContent=speedMps===null?'—':(speedMps*3.6).toFixed(1);
+ $('ballTrackStatus').textContent='Ball-like object track saved. '+(speedMps===null?'No scale calibration for this camera; speed omitted.':'Calibrated 2D image-plane speed '+(speedMps*3.6).toFixed(1)+' km/h.')+' Not true 3D launch speed or carry.';
  rangeRender();
 }
 function ballTrackLoop(ts){
@@ -790,21 +792,21 @@ function ballTrackLoop(ts){
  ballTrackLastFrame=ts;
  try{
   if(!ballTrackROI){$('ballTrackStatus').textContent='Select a tracking area before starting.';ballTrackStop();return;}
-  if(!ballTrackCanvas){ballTrackCanvas=document.createElement('canvas');ballTrackCanvas.width=160;ballTrackCanvas.height=90;ballTrackCtx=ballTrackCanvas.getContext('2d',{willReadFrequently:true});}
+  if(!ballTrackCanvas){ballTrackCanvas=document.createElement('canvas');ballTrackCanvas.width=320;ballTrackCanvas.height=180;ballTrackCtx=ballTrackCanvas.getContext('2d',{willReadFrequently:true});}
   const w=ballTrackCanvas.width,h=ballTrackCanvas.height;ballTrackCtx.drawImage(liveVideo,0,0,w,h);
   const frame=ballTrackCtx.getImageData(0,0,w,h).data;
   if(ballTrackPrevious){
    const candidate=ballTrackCandidate(frame,ballTrackPrevious,w,h,ballTrackROI),now=performance.now();
    if(candidate){
     const point={x:candidate.x/w*liveVideo.videoWidth,y:candidate.y/h*liveVideo.videoHeight,t:now};
-    if(ballTrackPoints.length&&now-ballTrackLastSeen<170){
+    if(ballTrackPoints.length&&now-ballTrackLastSeen<220){
      const p=ballTrackPoints[ballTrackPoints.length-1],dist=Math.hypot(point.x-p.x,point.y-p.y);
-     if(dist<liveVideo.videoWidth*.24){ballTrackPoints.push(point);if(ballTrackPoints.length>18)ballTrackPoints.shift();}
+     if(dist<liveVideo.videoWidth*.19){ballTrackPoints.push(point);if(ballTrackPoints.length>60)ballTrackPoints.shift();}
      else{ballTrackPoints=[point];ballTrackSaved=false;}
     }else{ballTrackPoints=[point];ballTrackSaved=false;}
     ballTrackLastSeen=now;
     if(ballTrackPoints.length>=3)ballTrackSaveEvent();
-   }else if(now-ballTrackLastSeen>170){ballTrackPoints=[];ballTrackSaved=false;}
+   }else if(now-ballTrackLastSeen>220){ballTrackPoints=[];ballTrackSaved=false;}
    ballTrackDrawOverlay();
   }
   ballTrackPrevious=new Uint8ClampedArray(frame);
